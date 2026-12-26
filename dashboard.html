@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S15 200SX Live</title>
+<style>
+  :root {
+    --bg: #000; --panel: #0f0f0f; --line: #2a2a2a; --text: #fff; --dim: #9a9a9a;
+    --accent: #ffd200; --ok: #39d98a; --warn: #ff8a00; --bad: #ff3b30;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px;
+           border-bottom: 2px solid var(--accent); flex-wrap: wrap; }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; color: var(--dim); }
+  .logo { display: flex; flex-direction: column; line-height: 1; color: var(--accent); }
+  .logo .brand { font-size: 11px; font-weight: 700; letter-spacing: .45em; margin-left: 4px; }
+  .logo .script { font: italic 40px "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive;
+                  margin-top: -2px; text-shadow: 0 0 12px rgba(255,210,0,.35); }
+  .pill { padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+          background: #2a2f37; color: var(--dim); }
+  .pill.live { background: rgba(57,217,138,.15); color: var(--ok); }
+  .pill.wait { background: rgba(255,176,32,.15); color: var(--warn); }
+  .meta { color: var(--dim); font-size: 13px; }
+  .spacer { flex: 1; }
+  button { background: #161616; color: var(--text); border: 1px solid var(--line);
+           border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  select { background: #161616; color: var(--text); border: 1px solid var(--line);
+           border-radius: 6px; padding: 6px 8px; font: inherit; max-width: 260px; }
+  button:disabled { opacity: .5; cursor: default; }
+  #connect { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  #connect.disconnect { background: #161616; color: var(--text); border-color: var(--line); }
+  button.on { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  main { padding: 20px; display: grid; gap: 16px;
+         grid-template-columns: minmax(300px, 420px) 1fr; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .hero { padding: 20px; display: flex; justify-content: center; }
+  .hero svg { width: 100%; max-width: 380px; }
+  #rpm { font-size: 52px; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+          align-content: start; }
+  .tile { padding: 14px 16px 10px; }
+  .tile .l { color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tile .v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .u { color: var(--dim); font-size: 14px; font-weight: 400; margin-left: 4px; }
+  .tile.bad { border-color: var(--bad); }
+  .tile.bad .v { color: var(--bad); }
+  .bar { height: 4px; background: #262626; border-radius: 2px; margin: 8px 0 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+  .tile.bad .bar i { background: var(--bad); }
+  .mm { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px;
+        font-variant-numeric: tabular-nums; }
+  canvas { width: 100%; height: 36px; display: block; margin-top: 6px; }
+  body.stale main { opacity: .35; }
+  .left { display: flex; flex-direction: column; gap: 16px; align-self: start; min-width: 0; }
+  .lights { padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .lights:empty { display: none; }
+  .lamp { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px;
+          border: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  .lamp::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #333; }
+  .lamp.on { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .lamp.on::before { background: #000; }
+  .metrics { padding: 0 20px 20px; display: grid; gap: 16px; }
+  .mpanel { padding: 16px 18px; overflow-x: auto; }
+  .mpanel h2 { margin: 0 0 12px; font-size: 13px; color: var(--accent); text-transform: uppercase;
+               letter-spacing: .06em; }
+  .mpanel h2 span { color: var(--dim); text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .mgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .m .l { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .m .v { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase;
+       padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid #1c1c1c; vertical-align: top; white-space: nowrap; }
+  td.issues { color: var(--warn); }
+  a { color: var(--accent); }
+  details summary { cursor: pointer; color: var(--accent); }
+  details ol { margin: 6px 0 0; padding-left: 18px; color: var(--dim); white-space: normal; max-width: 520px; }
+  .muted { color: var(--dim); }
+  #missing { color: var(--dim); font-size: 13px; padding: 0 20px 20px; }
+  .empty { color: var(--dim); padding: 40px; text-align: center; grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-label="Nissan Silvia"><span class="brand">NISSAN</span><span class="script">Silvia</span></div>
+  <h1>S15 200SX · Live data <span id="version" class="meta"></span></h1>
+  <span id="status" class="pill">Connecting</span>
+  <span id="part" class="meta"></span>
+  <span id="rate" class="meta"></span>
+  <span class="spacer"></span>
+  <select id="port" aria-label="Cable port"></select>
+  <button id="connect">Connect</button>
+  <button id="sound" title="Says &quot;Hi Poo&quot; when RPM passes 2000">Sound off</button>
+  <button id="reset">Reset min/max</button>
+</header>
+<main>
+  <div class="left">
+  <section class="panel hero">
+    <svg viewBox="0 0 300 250" aria-label="RPM gauge">
+      <path id="track" fill="none" stroke="#262626" stroke-width="18" stroke-linecap="round"/>
+      <path id="red" fill="none" stroke="rgba(255,77,79,.45)" stroke-width="18" stroke-linecap="round"/>
+      <path id="arc" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linecap="round"/>
+      <g id="ticks" fill="#9a9a9a" font-size="11" text-anchor="middle"></g>
+      <text id="rpm" x="150" y="160" text-anchor="middle">–</text>
+      <text x="150" y="188" text-anchor="middle" fill="#9a9a9a" font-size="14">rpm</text>
+    </svg>
+  </section>
+  <section class="panel lights" id="lights"></section>
+  </div>
+  <section class="grid" id="grid"><div class="empty">Waiting for the ECU…</div></section>
+</main>
+<div id="missing"></div>
+<section class="metrics">
+  <div class="panel mpanel">
+    <h2>This session</h2>
+    <div class="mgrid" id="m-current"></div>
+  </div>
+  <div class="panel mpanel">
+    <h2>Diagnostics log <span id="m-keep"></span></h2>
+    <table>
+      <thead><tr><th>Started</th><th>Length</th><th>Source</th><th>ECU</th><th>Peak rpm</th>
+        <th>Max coolant</th><th>Battery</th><th>Dropouts</th><th>Readings</th><th>Events</th></tr></thead>
+      <tbody id="m-history"></tbody>
+    </table>
+    <div id="m-scans" style="margin-top:12px"></div>
+    <div class="muted" id="m-folder" style="margin-top:8px;font-size:12px"></div>
+  </div>
+</section>
+<script>
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const RPM_MAX = 8000, REDLINE = 7000, HISTORY = 300;
+const cx = 150, cy = 150, r = 120, a0 = -225, a1 = 45;   // 270° sweep
+
+function polar(deg) {
+  const t = deg * Math.PI / 180;
+  return [cx + r * Math.cos(t), cy + r * Math.sin(t)];
+}
+function arcPath(from, to) {
+  const [x0, y0] = polar(from), [x1, y1] = polar(to);
+  return `M${x0} ${y0} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+}
+const angle = rpm => a0 + (a1 - a0) * Math.min(Math.max(rpm / RPM_MAX, 0), 1);
+document.getElementById("track").setAttribute("d", arcPath(a0, a1));
+document.getElementById("red").setAttribute("d", arcPath(angle(REDLINE), a1));
+const ticks = document.getElementById("ticks");
+for (let k = 0; k <= 8; k++) {
+  const t = angle(k * 1000) * Math.PI / 180;
+  const x = cx + (r - 26) * Math.cos(t), y = cy + (r - 26) * Math.sin(t) + 4;
+  ticks.insertAdjacentHTML("beforeend", `<text x="${x}" y="${y}">${k}</text>`);
+}
+
+let params = [], tiles = {}, stats = {};
+const grid = document.getElementById("grid");
+
+function fmt(v, d) { return v == null ? "–" : Number(v).toFixed(d); }
+
+function level(p, v) {
+  if (p.warnHigh != null && v >= p.warnHigh) return "bad";
+  if (p.warnLow != null && v <= p.warnLow) return "bad";
+  return "";
+}
+
+let lightsKey = "";
+function renderLights(lights, v) {
+  const el = document.getElementById("lights");
+  const key = lights.map(l => l.label).join();
+  if (key !== lightsKey) {
+    lightsKey = key;
+    el.innerHTML = lights.map(l => `<span class="lamp">${l.label}</span>`).join("");
+  }
+  lights.forEach((l, i) => {
+    el.children[i].classList.toggle("on", v[l.key] != null && ((v[l.key] >> l.bit) & 1) === 1);
+  });
+}
+
+let emptyText = "Waiting for the ECU…";
+function build(newParams) {
+  params = newParams.filter(p => p.unit !== "bits");
+  grid.innerHTML = params.length ? "" : `<div class="empty">${emptyText}</div>`;
+  tiles = {};
+  for (const p of params) {
+    const el = document.createElement("div");
+    el.className = "panel tile";
+    el.innerHTML = `<div class="l">${p.label}</div>
+      <div class="v"><span>–</span><span class="u">${p.unit}</span></div>
+      <div class="bar"><i></i></div>
+      <div class="mm"><span class="min">min –</span><span class="max">max –</span></div>
+      <canvas></canvas>`;
+    grid.appendChild(el);
+    tiles[p.key] = { el, value: el.querySelector(".v span"), bar: el.querySelector(".bar i"),
+                     min: el.querySelector(".min"), max: el.querySelector(".max"),
+                     canvas: el.querySelector("canvas") };
+    stats[p.key] ??= { min: Infinity, max: -Infinity, hist: [] };
+  }
+}
+
+function spark(canvas, hist, p) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
+  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (hist.length < 2) return;
+  g.beginPath();
+  hist.forEach((v, i) => {
+    const x = w - (hist.length - 1 - i) * (w / (HISTORY - 1));
+    const y = h - 2 - (h - 4) * Math.min(Math.max((v - p.min) / (p.max - p.min), 0), 1);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.strokeStyle = "#ffd200"; g.lineWidth = 1.5; g.stroke();
+}
+
+function render(s) {
+  const st = document.getElementById("status");
+  st.textContent = s.status;
+  const live = s.status.startsWith("Live");
+  st.className = "pill " + (live ? "live" : "wait");
+  document.body.classList.toggle("stale", !live);  // last readings are no longer current
+  document.getElementById("part").textContent = s.part ? "ECU " + s.part : "";
+  document.getElementById("rate").textContent = s.rate ? `${s.rate} frames/s` : "";
+
+  document.getElementById("missing").textContent = s.missing.length
+    ? "Not reported by this ECU (no sensor fitted or not supported): " + s.missing.join(", ") : "";
+  showConnection(s.port);
+  document.getElementById("version").textContent = s.version ? "v" + s.version : "";
+  renderCurrent(s.session);
+  const tileKeys = s.params.filter(p => p.unit !== "bits").map(p => p.key).join();
+  if (tileKeys !== params.map(p => p.key).join()) build(s.params);
+  renderLights(s.lights, s.values);
+
+  const v = s.values;
+  const rpm = v.rpm ?? 0;
+  document.getElementById("rpm").textContent = v.rpm == null ? "–" : Math.round(rpm);
+  const arc = document.getElementById("arc");
+  arc.setAttribute("d", arcPath(a0, Math.max(angle(rpm), a0 + 0.5)));
+  arc.setAttribute("stroke", rpm >= REDLINE ? "var(--bad)" : "var(--accent)");
+
+  greet(v.rpm);
+
+  for (const p of params) {
+    const val = v[p.key], t = tiles[p.key], sx = stats[p.key];
+    if (val == null) continue;
+    sx.min = Math.min(sx.min, val); sx.max = Math.max(sx.max, val);
+    sx.hist.push(val); if (sx.hist.length > HISTORY) sx.hist.shift();
+    t.value.textContent = fmt(val, p.decimals);
+    t.bar.style.width = 100 * Math.min(Math.max((val - p.min) / (p.max - p.min), 0), 1) + "%";
+    t.min.textContent = "min " + fmt(sx.min, p.decimals);
+    t.max.textContent = "max " + fmt(sx.max, p.decimals);
+    t.el.className = "panel tile " + level(p, val);
+    spark(t.canvas, sx.hist, p);
+  }
+}
+
+// Says "Hi Poo" once each time RPM climbs past 2000. It re-arms below 1800,
+// so hovering around 2000 doesn't repeat it. Browsers only allow speech after
+// a click on the page, hence the Sound button.
+const GREET_RPM = 2000, REARM_RPM = 1800;
+let soundOn = false, armed = true;
+const soundBtn = document.getElementById("sound");
+function showSound() {
+  soundBtn.textContent = soundOn ? "Sound on" : "Sound off";
+  soundBtn.classList.toggle("on", soundOn);
+}
+soundBtn.onclick = () => {
+  soundOn = !soundOn;
+  showSound();
+};
+showSound();
+function greet(rpm) {
+  if (rpm == null) return;
+  if (rpm < REARM_RPM) armed = true;
+  if (rpm > GREET_RPM && armed) {
+    armed = false;
+    if (soundOn && "speechSynthesis" in window) {
+      speechSynthesis.cancel();
+      speechSynthesis.speak(new SpeechSynthesisUtterance("Hi Poo"));
+    }
+  }
+}
+
+// Connect / disconnect. The server does the handshake when Connect is pressed.
+const portSel = document.getElementById("port"), connectBtn = document.getElementById("connect");
+let connectedPort;
+async function loadPorts() {
+  const keep = portSel.value;
+  const list = await (await fetch("/api/ports")).json();
+  portSel.innerHTML = list.map(p =>
+      `<option value="${esc(p.device)}">${esc(p.device)} – ${p.ftdi ? "Consult cable (FTDI)" : esc(p.description)}</option>`)
+    .join("") + '<option value="demo">Demo (no car)</option>';
+  if ([...portSel.options].some(o => o.value === keep)) portSel.value = keep;
+}
+function showConnection(port) {
+  if (port === connectedPort) return;
+  connectedPort = port;
+  connectBtn.textContent = port ? "Disconnect" : "Connect";
+  connectBtn.classList.toggle("disconnect", !!port);
+  portSel.disabled = !!port;
+  if (port && [...portSel.options].some(o => o.value === port)) portSel.value = port;
+  emptyText = port ? "Waiting for the ECU…" : "Plug in the cable, turn the ignition on, pick its port and press Connect.";
+  if (!params.length) grid.innerHTML = `<div class="empty">${emptyText}</div>`;
+}
+connectBtn.onclick = async () => {
+  connectBtn.disabled = true;
+  try {
+    if (connectedPort) await fetch("/api/disconnect", { method: "POST" });
+    else await fetch("/api/connect", { method: "POST", body: JSON.stringify({ port: portSel.value }) });
+  } finally { connectBtn.disabled = false; setTimeout(loadHistory, 500); }
+};
+portSel.addEventListener("mousedown", () => { if (!connectedPort) loadPorts(); });
+loadPorts();
+
+// Metrics and diagnostics log
+const when = t => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+const dur = s => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`
+                           : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+const stat = (st, k, f, d = 0, unit = "") =>
+  st[k] && st[k][f] != null ? Number(st[k][f]).toFixed(d) + unit : "–";
+const range = (st, k, d, unit) => st[k] ? `${stat(st, k, "min", d)}–${stat(st, k, "max", d)}${unit}` : "–";
+const source = x => x.demo ? "Demo" : x.port;
+
+function renderCurrent(x) {
+  const el = document.getElementById("m-current");
+  if (!x) { el.innerHTML = '<div class="muted">Not connected. Press Connect to start a logged session.</div>'; return; }
+  const items = [
+    ["Started", new Date(x.start * 1000).toLocaleTimeString([], { timeStyle: "short" })], ["Length", dur(x.seconds)], ["Source", source(x)],
+    ["ECU", x.part || "–"], ["Frames read", x.frames.toLocaleString()], ["Dropouts", x.issues],
+    ["Peak rpm", stat(x.stats, "rpm", "max")], ["Max coolant", stat(x.stats, "coolant", "max", 0, " °C")],
+    ["Battery", range(x.stats, "battery", 1, " V")],
+    ["Top speed", stat(x.stats, "speed", "max", 0, " km/h")],
+  ];
+  el.innerHTML = items.map(([l, v]) => `<div class="m"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("");
+}
+
+async function loadHistory() {
+  const h = await (await fetch("/api/sessions")).json();
+  document.getElementById("m-keep").textContent = `(kept ${h.retentionDays / 7} weeks)`;
+  document.getElementById("m-folder").textContent = "Saved in " + h.folder;
+  document.getElementById("m-history").innerHTML = h.sessions.length ? h.sessions.map(x => `<tr>
+      <td>${when(x.start)}</td><td>${dur(x.seconds)}</td><td>${esc(source(x))}</td><td>${esc(x.part || "–")}</td>
+      <td>${stat(x.stats, "rpm", "max")}</td><td>${stat(x.stats, "coolant", "max", 0, " °C")}</td>
+      <td>${range(x.stats, "battery", 1, " V")}</td>
+      <td class="${x.issues ? "issues" : ""}">${x.issues}</td>
+      <td>${x.csv ? `<a href="/logs/${esc(x.csv)}">CSV</a>` : '<span class="muted">none</span>'}</td>
+      <td><details><summary>${x.events.length}</summary><ol>${x.events.map(e =>
+        `<li>${new Date(e.t * 1000).toLocaleTimeString()} ${esc(e.text)}${e.n > 1 ? ` (×${e.n})` : ""}</li>`).join("")}</ol></details></td>
+    </tr>`).join("") : '<tr><td colspan="10" class="muted">No sessions yet.</td></tr>';
+  document.getElementById("m-scans").innerHTML = h.scans.length
+    ? "Register scans: " + h.scans.map(f => `<a href="/logs/${esc(f.name)}">${when(f.time)}</a>`).join(" · ") : "";
+}
+loadHistory();
+setInterval(loadHistory, 30000);
+
+document.getElementById("reset").onclick = () => {
+  for (const k in stats) { stats[k].min = Infinity; stats[k].max = -Infinity; }
+};
+
+const es = new EventSource("/events");
+es.onmessage = e => render(JSON.parse(e.data));
+es.onerror = () => {
+  const st = document.getElementById("status");
+  st.textContent = "Dashboard program not running"; st.className = "pill";
+};
+</script>
+</body>
+</html>

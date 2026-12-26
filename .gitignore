@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+build/
+dist/
+*.spec
+logs/
+consult_debug.log
+scan_report.txt

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to publish the installer on a release
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+
+  windows-installer:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller
+
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $v = python -c "import consult_stream; print(consult_stream.__version__)"
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match __version__ $v" }
+
+      - name: Build the apps
+        run: |
+          pyinstaller --noconfirm --onefile --name "S15 Register Scan" scan_registers.py
+          pyinstaller --noconfirm --onefile --name "S15 Consult" --add-data "dashboard.html;." dashboard.py
+
+      - name: Smoke test the dashboard app on Windows
+        run: |
+          $p = Start-Process -PassThru "dist\S15 Consult.exe" -ArgumentList "--demo","--no-browser","--http-port","8123"
+          Start-Sleep 8
+          $r = Invoke-WebRequest -UseBasicParsing http://localhost:8123/
+          if ($r.StatusCode -ne 200 -or $r.Content -notmatch "S15 200SX Live") { throw "dashboard did not load" }
+          Stop-Process $p
+
+      - name: Build the installer
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          $v = python -c "import consult_stream; print(consult_stream.__version__)"
+          & $nsis "/DVERSION=$v" installer.nsi
+          if ($LASTEXITCODE) { throw "makensis failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: S15-Consult-Setup
+          path: dist/S15-Consult-Setup.exe
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/S15-Consult-Setup.exe
+          body_path: CHANGELOG.md
